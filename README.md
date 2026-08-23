@@ -1,5 +1,10 @@
 # Forge
 
+> **Estate note:** [Folio Forge](https://zacgibson.work/forge/) · Portfolio Apps/Sites: [zacgibson.work/sites](https://zacgibson.work/sites)
+> This repo is the wizard/export SoT; the public builder surface is also hosted under portfolio `/forge`.
+> **Do not deploy** via the wrong Worker — portfolio hosts the public face from `zacgibsonwork`.
+
+
 A web app that builds you a real, deployable Astro 6 portfolio. Walk a short wizard, preview as you go, and download a complete project as a zip. For people who want to own their site's code, not rent a template.
 
 <!-- ![demo](.github/assets/demo.png) — Zac adds image -->
