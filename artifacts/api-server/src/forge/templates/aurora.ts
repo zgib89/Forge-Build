@@ -229,6 +229,7 @@ const projects = (await getCollection("projects")).sort((a, b) => a.data.order -
   "src/pages/projects/[...slug].astro": `---
 import Layout from "../../layouts/Layout.astro";
 import { getCollection, render } from "astro:content";
+export const prerender = true;
 export async function getStaticPaths() {
   const projects = await getCollection("projects");
   return projects.map((p) => ({ params: { slug: p.id }, props: { entry: p } }));

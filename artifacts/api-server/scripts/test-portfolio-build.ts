@@ -1,7 +1,8 @@
 import { mkdtemp, mkdir, rm, writeFile, stat } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { spawn } from "node:child_process";
+import { createServer } from "node:net";
+import { spawn, type ChildProcess } from "node:child_process";
 import JSZip from "jszip";
 import { buildPortfolioZip } from "../src/forge/zip-builder";
 import {
@@ -126,6 +127,122 @@ function run(
   });
 }
 
+function freePort(): Promise<number> {
+  return new Promise((resolve, reject) => {
+    const srv = createServer();
+    srv.on("error", reject);
+    srv.listen(0, "127.0.0.1", () => {
+      const addr = srv.address();
+      const port = typeof addr === "object" && addr ? addr.port : 0;
+      srv.close(() => resolve(port));
+    });
+  });
+}
+
+// Serve the built site with the project's own `preview` script (Astro +
+// the Cloudflare adapter, i.e. the same worker runtime as production).
+async function startPreview(
+  root: string,
+  label: string,
+): Promise<{ base: string; stop: () => Promise<void> }> {
+  const port = await freePort();
+  const base = `http://127.0.0.1:${port}`;
+  const child: ChildProcess = spawn(
+    PNPM_BIN,
+    ["run", "preview", "--host", "127.0.0.1", "--port", String(port)],
+    {
+      cwd: root,
+      stdio: ["ignore", "pipe", "pipe"],
+      shell: process.platform === "win32",
+      // Own process group so the worker runtime it spawns is stopped too.
+      detached: process.platform !== "win32",
+      env: { ...process.env, npm_config_workspace_root: "", CI: "1" },
+    },
+  );
+  let log = "";
+  let exited = false;
+  const exit = new Promise<void>((resolve) =>
+    child.on("close", () => {
+      exited = true;
+      resolve();
+    }),
+  );
+  child.stdout?.on("data", (d) => (log += d.toString()));
+  child.stderr?.on("data", (d) => (log += d.toString()));
+
+  const stop = async () => {
+    if (exited || child.pid == null) return;
+    try {
+      if (process.platform === "win32") {
+        spawn("taskkill", ["/pid", String(child.pid), "/T", "/F"]);
+      } else {
+        process.kill(-child.pid, "SIGTERM");
+      }
+    } catch {
+      // already gone
+    }
+    await Promise.race([exit, new Promise((r) => setTimeout(r, 5000))]);
+  };
+
+  const deadline = Date.now() + 90_000;
+  while (Date.now() < deadline) {
+    if (exited) {
+      throw new Error(`${label} preview server exited early\n${log}`);
+    }
+    try {
+      const res = await fetch(`${base}/`, { redirect: "manual" });
+      await res.arrayBuffer();
+      console.log(`  [${label}] preview listening on ${base}`);
+      return { base, stop };
+    } catch {
+      await new Promise((r) => setTimeout(r, 500));
+    }
+  }
+  await stop();
+  throw new Error(`${label} preview server did not start within 90s\n${log}`);
+}
+
+type RouteCheck = { path: string; status: number; contains?: string[] };
+
+function routesFor(state: WizardState): RouteCheck[] {
+  const routes: RouteCheck[] = [{ path: "/", status: 200 }];
+  const pages = ["about", "contact", "writing", "now", "uses"] as const;
+  for (const page of pages) {
+    if (state.sections[page]) routes.push({ path: `/${page}`, status: 200 });
+  }
+  if (state.sections.projects) {
+    routes.push({ path: "/projects", status: 200 });
+    for (const p of state.projects.filter((x) => !x.draft)) {
+      routes.push({ path: `/projects/${p.id}`, status: 200, contains: [p.title] });
+    }
+    routes.push({ path: "/projects/forge-test-missing-project", status: 404 });
+  }
+  return routes;
+}
+
+async function checkRoutes(
+  base: string,
+  routes: RouteCheck[],
+  label: string,
+): Promise<void> {
+  const problems: string[] = [];
+  for (const route of routes) {
+    const res = await fetch(`${base}${route.path}`);
+    const body = await res.text();
+    const missing = (route.contains ?? []).filter((s) => !body.includes(s));
+    const ok = res.status === route.status && missing.length === 0;
+    console.log(
+      `  [${label}] ${ok ? "✓" : "✗"} GET ${route.path} -> ${res.status}` +
+        (res.status !== route.status ? ` (expected ${route.status})` : "") +
+        (missing.length ? ` (missing ${JSON.stringify(missing)})` : ""),
+    );
+    if (!ok) problems.push(`${route.path} -> ${res.status}`);
+  }
+  if (problems.length > 0) {
+    throw new Error(`${label} route checks failed: ${problems.join(", ")}`);
+  }
+}
+
 async function extractZip(buf: Buffer, dest: string): Promise<void> {
   const zip = await JSZip.loadAsync(buf);
   const entries = Object.values(zip.files);
@@ -175,6 +292,15 @@ async function testPreset(preset: PresetId): Promise<void> {
       throw new Error(`dist/ was not created for ${preset}`);
     }
     console.log(`  ✓ ${preset} built successfully`);
+
+    console.log(`  Serving and requesting routes...`);
+    const server = await startPreview(root, `${preset}:preview`);
+    try {
+      await checkRoutes(server.base, routesFor(state), `${preset}:routes`);
+    } finally {
+      await server.stop();
+    }
+    console.log(`  ✓ ${preset} routes respond as expected`);
   } finally {
     if (!process.env.KEEP_TMP) {
       await rm(root, { recursive: true, force: true });
