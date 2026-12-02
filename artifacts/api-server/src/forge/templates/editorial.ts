@@ -126,7 +126,7 @@ const { title = "{{jsonStr state.name}} — {{jsonStr state.role}}", description
   <body>
     <main class="mx-auto px-6" style="max-width: 720px;">
       <nav class="flex items-center justify-between py-8 border-b" style="border-color: var(--color-border);">
-        <a href="/" class="font-display text-xl">{{state.name}}</a>
+        <a href="/" class="font-display text-xl">{{astroText state.name}}</a>
         <div class="flex gap-6 text-sm font-medium" style="color: var(--color-mute);">
           {{#if state.sections.about}}<a href="/about">About</a>{{/if}}
           {{#if state.sections.projects}}<a href="/projects">Work</a>{{/if}}
@@ -139,7 +139,7 @@ const { title = "{{jsonStr state.name}} — {{jsonStr state.role}}", description
       <slot />
       <footer class="mt-24 py-10 border-t text-sm" style="border-color: var(--color-border); color: var(--color-mute);">
         <div class="flex justify-between items-center flex-wrap gap-2">
-          <span>© {{year}} {{state.name}}</span>
+          <span>© {{year}} {{astroText state.name}}</span>
           {{#if state.showForgeAttribution}}<span>Built with <a href="https://forge.zacgibson.work" style="color: var(--color-accent);">Forge</a></span>{{/if}}
         </div>
       </footer>
@@ -157,10 +157,10 @@ const projects = (await getCollection("projects")).sort((a, b) => a.data.order -
 ---
 <Layout>
   <section class="pt-16 pb-12">
-    <p class="eyebrow mb-4">Currently — {{state.role}}</p>
-    <h1 class="text-6xl mb-6" style="line-height: 1;">{{state.name}}</h1>
-    {{#if state.tagline}}<p class="text-xl" style="color: var(--color-mute); max-width: 36rem;">{{state.tagline}}</p>{{/if}}
-    {{#if state.location}}<p class="mt-4 text-sm font-mono" style="color: var(--color-mute);">{{state.location}}</p>{{/if}}
+    <p class="eyebrow mb-4">Currently — {{astroText state.role}}</p>
+    <h1 class="text-6xl mb-6" style="line-height: 1;">{{astroText state.name}}</h1>
+    {{#if state.tagline}}<p class="text-xl" style="color: var(--color-mute); max-width: 36rem;">{{astroText state.tagline}}</p>{{/if}}
+    {{#if state.location}}<p class="mt-4 text-sm font-mono" style="color: var(--color-mute);">{{astroText state.location}}</p>{{/if}}
   </section>
 
   {{#if state.sections.projects}}
@@ -195,9 +195,9 @@ import Layout from "../layouts/Layout.astro";
 <Layout title={"About — " + "{{jsonStr state.name}}"}>
   <section class="pt-16">
     <p class="eyebrow mb-4">About</p>
-    <h1 class="text-5xl mb-8">{{state.name}}</h1>
+    <h1 class="text-5xl mb-8">{{astroText state.name}}</h1>
     <p class="dropcap text-lg leading-relaxed mb-6">
-      {{#if state.tagline}}{{state.tagline}}{{else}}I'm {{state.name}}, working as a {{state.role}}{{#if state.location}} from {{state.location}}{{/if}}.{{/if}}
+      {{#if state.tagline}}{{astroText state.tagline}}{{else}}I'm {{astroText state.name}}, working as a {{astroText state.role}}{{#if state.location}} from {{astroText state.location}}{{/if}}.{{/if}}
     </p>
     <p class="text-lg leading-relaxed" style="color: var(--color-mute);">
       Edit <code class="font-mono text-sm" style="color: var(--color-accent);">src/pages/about.astro</code> to tell your story.

@@ -73,7 +73,7 @@ const { title = "{{jsonStr state.name}}", description = "{{jsonStr state.tagline
       <slot />
       <div class="divider">---</div>
       <footer style="color: var(--color-mute); font-size: 0.85rem;">
-        <div>built {{year}} :: {{state.name}}{{#if state.showForgeAttribution}} :: <a href="https://forge.zacgibson.work">forged</a>{{/if}}</div>
+        <div>built {{year}} :: {{astroText state.name}}{{#if state.showForgeAttribution}} :: <a href="https://forge.zacgibson.work">forged</a>{{/if}}</div>
       </footer>
     </main>
   </body>
@@ -89,9 +89,9 @@ const projects = (await getCollection("projects")).sort((a, b) => a.data.order -
 ---
 <Layout>
   <section>
-    <h1 style="font-size: 1rem; font-weight: 700; margin-bottom: 1rem;">==[ {{state.name}} ]==<span class="cursor"></span></h1>
-    <p>{{state.role}}{{#if state.location}} :: {{state.location}}{{/if}}</p>
-    {{#if state.tagline}}<p style="color: var(--color-mute); margin-top: 0.5rem;">{{state.tagline}}</p>{{/if}}
+    <h1 style="font-size: 1rem; font-weight: 700; margin-bottom: 1rem;">==[ {{astroText state.name}} ]==<span class="cursor"></span></h1>
+    <p>{{astroText state.role}}{{#if state.location}} :: {{astroText state.location}}{{/if}}</p>
+    {{#if state.tagline}}<p style="color: var(--color-mute); margin-top: 0.5rem;">{{astroText state.tagline}}</p>{{/if}}
     <p style="margin-top: 1rem;">
       {{#if state.sections.about}}<a href="/about">about</a>{{/if}}
       {{#if state.sections.projects}} :: <a href="/projects">work</a>{{/if}}
@@ -126,7 +126,7 @@ import Layout from "../layouts/Layout.astro";
 <Layout title={"about :: " + "{{jsonStr state.name}}"}>
   <section>
     <h1 style="font-size: 1rem; font-weight: 700; margin-bottom: 1rem;"># about</h1>
-    <p>{{#if state.tagline}}{{state.tagline}}{{else}}{{state.name}}, {{state.role}}.{{/if}}</p>
+    <p>{{#if state.tagline}}{{astroText state.tagline}}{{else}}{{astroText state.name}}, {{astroText state.role}}.{{/if}}</p>
     <p style="margin-top: 1rem; color: var(--color-mute);">// edit src/pages/about.astro</p>
   </section>
 </Layout>

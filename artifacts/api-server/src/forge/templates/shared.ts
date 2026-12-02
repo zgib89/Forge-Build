@@ -47,7 +47,7 @@ import sitemap from "@astrojs/sitemap";
 import tailwindcss from "@tailwindcss/vite";
 
 export default defineConfig({
-  site: "https://{{state.domain}}",
+  site: "https://{{jsonStr state.domain}}",
   output: "server",
   adapter: cloudflare({
     imageService: "compile",
@@ -288,5 +288,5 @@ stack: [{{#each stack}}"{{yamlStr this}}"{{#unless @last}}, {{/unless}}{{/each}}
 {{/if}}order: {{order}}
 ---
 
-{{summary}}
+{{mdText summary}}
 `;

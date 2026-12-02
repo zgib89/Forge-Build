@@ -1,7 +1,9 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
+import JSZip from "jszip";
 import { renderPreviewHtml } from "../src/forge/preview-renderer";
+import { buildPortfolioZip } from "../src/forge/zip-builder";
 import {
   WizardStateSchema,
   type WizardState,
@@ -10,6 +12,7 @@ import {
 import { editorialTemplates } from "../src/forge/templates/editorial";
 import { minimalistTemplates } from "../src/forge/templates/minimalist";
 import { auroraTemplates } from "../src/forge/templates/aurora";
+import { HOSTILE_TEXT, decodeEntities } from "./hostile-text";
 
 type PresetId = WizardState["preset"];
 
@@ -131,6 +134,62 @@ function makeFixture(preset: PresetId): WizardState {
   });
 }
 
+// Same site, but every free-text field carries markup and expression syntax.
+function makeHostileFixture(preset: PresetId): WizardState {
+  const { name, role, tagline, location, domain, project } = HOSTILE_TEXT;
+  return WizardStateSchema.parse({
+    ...makeFixture(preset),
+    name,
+    role,
+    tagline,
+    location,
+    domain,
+    projects: [{ ...project, stack: [...project.stack] }],
+  });
+}
+
+// The preview must show hostile text literally, and the exported project
+// must never paste it verbatim into source that Astro, Markdown or Node
+// will interpret (every HOSTILE_TEXT value contains a quote, so a verbatim
+// copy means it was not escaped for its context).
+async function checkHostileText(preset: PresetId): Promise<string[]> {
+  const problems: string[] = [];
+  const state = makeHostileFixture(preset);
+  const { title, summary } = HOSTILE_TEXT.project;
+  const visible = [state.name, state.role, state.tagline, state.location, title, summary];
+
+  const html = renderPreviewHtml(state);
+  const shown = decodeEntities(html);
+  for (const v of visible) {
+    if (!shown.includes(v)) problems.push(`preview does not show ${JSON.stringify(v)}`);
+    if (html.includes(v)) problems.push(`preview emits ${JSON.stringify(v)} unescaped`);
+  }
+
+  const zip = await JSZip.loadAsync(await buildPortfolioZip(state));
+  for (const [file, entry] of Object.entries(zip.files)) {
+    if (entry.dir || !/\.(astro|mjs|ts)$|^src\/content\/.*\.md$/.test(file)) continue;
+    const source = await entry.async("string");
+    for (const v of [...visible, state.domain]) {
+      if (source.includes(v)) {
+        problems.push(`export ${file} contains ${JSON.stringify(v)} verbatim`);
+      }
+    }
+  }
+
+  const config = (await zip.file("astro.config.mjs")?.async("string")) ?? "";
+  const site = /^  site: (.*),$/m.exec(config)?.[1] ?? "";
+  let siteValue: unknown;
+  try {
+    siteValue = JSON.parse(site);
+  } catch {
+    siteValue = undefined;
+  }
+  if (siteValue !== `https://${state.domain}`) {
+    problems.push(`export astro.config.mjs site is not a single string literal: ${site}`);
+  }
+  return problems;
+}
+
 // Stabilize anything time-dependent so snapshots are deterministic.
 function normalize(html: string): string {
   return html.replace(/© \d{4} /g, "© YYYY ").replace(/built \d{4}/g, "built YYYY");
@@ -201,6 +260,16 @@ async function main() {
           break;
         }
       }
+    }
+  }
+
+  for (const preset of presets) {
+    const problems = await checkHostileText(preset);
+    if (problems.length === 0) {
+      console.log(`  ✓ ${preset} hostile text is escaped in preview and export`);
+    } else {
+      failures += problems.length;
+      for (const problem of problems) console.error(`  ✗ ${preset} ${problem}`);
     }
   }
 

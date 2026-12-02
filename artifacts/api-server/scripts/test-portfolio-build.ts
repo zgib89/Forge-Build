@@ -5,6 +5,7 @@ import { createServer } from "node:net";
 import { spawn, type ChildProcess } from "node:child_process";
 import JSZip from "jszip";
 import { buildPortfolioZip } from "../src/forge/zip-builder";
+import { HOSTILE_TEXT, decodeEntities } from "./hostile-text";
 import {
   WizardStateSchema,
   type WizardState,
@@ -87,6 +88,29 @@ function makeFixture(preset: PresetId): WizardState {
     domain: "testuser.example",
     email: "test@example.com",
   });
+}
+
+// Same site, but every free-text field carries markup and expression syntax.
+function makeHostileFixture(preset: PresetId): WizardState {
+  const { name, role, tagline, location, project } = HOSTILE_TEXT;
+  return WizardStateSchema.parse({
+    ...makeFixture(preset),
+    name,
+    role,
+    tagline,
+    location,
+    projects: [{ ...project, stack: [...project.stack] }],
+  });
+}
+
+type FixtureId = "default" | "hostile-text";
+const FIXTURES: Record<FixtureId, (preset: PresetId) => WizardState> = {
+  default: makeFixture,
+  "hostile-text": makeHostileFixture,
+};
+
+function labelFor(preset: PresetId, fixture: FixtureId): string {
+  return fixture === "default" ? preset : `${preset}/${fixture}`;
 }
 
 function run(
@@ -205,15 +229,31 @@ async function startPreview(
 type RouteCheck = { path: string; status: number; contains?: string[] };
 
 function routesFor(state: WizardState): RouteCheck[] {
-  const routes: RouteCheck[] = [{ path: "/", status: 200 }];
+  const text = (...xs: string[]) => xs.filter(Boolean);
+  const routes: RouteCheck[] = [
+    {
+      path: "/",
+      status: 200,
+      contains: text(state.name, state.role, state.tagline, state.location),
+    },
+  ];
   const pages = ["about", "contact", "writing", "now", "uses"] as const;
   for (const page of pages) {
-    if (state.sections[page]) routes.push({ path: `/${page}`, status: 200 });
+    if (!state.sections[page]) continue;
+    routes.push({
+      path: `/${page}`,
+      status: 200,
+      contains: page === "about" ? text(state.name, state.tagline) : undefined,
+    });
   }
   if (state.sections.projects) {
     routes.push({ path: "/projects", status: 200 });
     for (const p of state.projects.filter((x) => !x.draft)) {
-      routes.push({ path: `/projects/${p.id}`, status: 200, contains: [p.title] });
+      routes.push({
+        path: `/projects/${p.id}`,
+        status: 200,
+        contains: [p.title, p.summary],
+      });
     }
     routes.push({ path: "/projects/forge-test-missing-project", status: 404 });
   }
@@ -229,12 +269,25 @@ async function checkRoutes(
   for (const route of routes) {
     const res = await fetch(`${base}${route.path}`);
     const body = await res.text();
-    const missing = (route.contains ?? []).filter((s) => !body.includes(s));
-    const ok = res.status === route.status && missing.length === 0;
+    // User text must show up as the literal text that was typed...
+    const shown = decodeEntities(body);
+    const missing = (route.contains ?? []).filter((s) => !shown.includes(s));
+    // ...and anything that looks like markup must arrive escaped, not live.
+    // Quoted attribute values are inert text (Astro escapes their quotes,
+    // e.g. the meta description), so look for live markup outside them.
+    const markup = body.replace(/="[^"]*"/g, '=""');
+    const live = (route.contains ?? []).filter(
+      (s) => /[<>]/.test(s) && markup.includes(s),
+    );
+    if (markup.includes("<script>alert(")) live.push("<script>alert(");
+    if (body.includes('href="javascript:')) live.push('href="javascript:');
+    const ok =
+      res.status === route.status && missing.length === 0 && live.length === 0;
     console.log(
       `  [${label}] ${ok ? "✓" : "✗"} GET ${route.path} -> ${res.status}` +
         (res.status !== route.status ? ` (expected ${route.status})` : "") +
-        (missing.length ? ` (missing ${JSON.stringify(missing)})` : ""),
+        (missing.length ? ` (missing ${JSON.stringify(missing)})` : "") +
+        (live.length ? ` (unescaped ${JSON.stringify(live)})` : ""),
     );
     if (!ok) problems.push(`${route.path} -> ${res.status}`);
   }
@@ -258,9 +311,10 @@ async function extractZip(buf: Buffer, dest: string): Promise<void> {
   }
 }
 
-async function testPreset(preset: PresetId): Promise<void> {
-  console.log(`\n=== Testing preset: ${preset} ===`);
-  const state = makeFixture(preset);
+async function testPreset(preset: PresetId, fixture: FixtureId): Promise<void> {
+  const label = labelFor(preset, fixture);
+  console.log(`\n=== Testing preset: ${label} ===`);
+  const state = FIXTURES[fixture](preset);
   const zip = await buildPortfolioZip(state);
 
   const root = await mkdtemp(path.join(tmpdir(), `forge-${preset}-`));
@@ -281,26 +335,26 @@ async function testPreset(preset: PresetId): Promise<void> {
       PNPM_BIN,
       ["install", "--ignore-workspace", "--config.minimum-release-age=0"],
       root,
-      `${preset}:install`,
+      `${label}:install`,
     );
 
     console.log(`  Building...`);
-    await run(PNPM_BIN, ["run", "build"], root, `${preset}:build`);
+    await run(PNPM_BIN, ["run", "build"], root, `${label}:build`);
 
     const distStat = await stat(path.join(root, "dist"));
     if (!distStat.isDirectory()) {
-      throw new Error(`dist/ was not created for ${preset}`);
+      throw new Error(`dist/ was not created for ${label}`);
     }
-    console.log(`  ✓ ${preset} built successfully`);
+    console.log(`  ✓ ${label} built successfully`);
 
     console.log(`  Serving and requesting routes...`);
-    const server = await startPreview(root, `${preset}:preview`);
+    const server = await startPreview(root, `${label}:preview`);
     try {
-      await checkRoutes(server.base, routesFor(state), `${preset}:routes`);
+      await checkRoutes(server.base, routesFor(state), `${label}:routes`);
     } finally {
       await server.stop();
     }
-    console.log(`  ✓ ${preset} routes respond as expected`);
+    console.log(`  ✓ ${label} routes respond as expected`);
   } finally {
     if (!process.env.KEEP_TMP) {
       await rm(root, { recursive: true, force: true });
@@ -315,21 +369,30 @@ async function main() {
   const only = process.env.PRESET as PresetId | undefined;
   const list = only ? [only] : presets;
 
-  const failures: Array<{ preset: PresetId; error: Error }> = [];
-  for (const preset of list) {
+  const fixtures = Object.keys(FIXTURES) as FixtureId[];
+  const runs = list.flatMap((preset) =>
+    fixtures.map((fixture) => ({
+      preset,
+      fixture,
+      label: labelFor(preset, fixture),
+    })),
+  );
+
+  const failures: Array<{ label: string; error: Error }> = [];
+  for (const { preset, fixture, label } of runs) {
     try {
-      await testPreset(preset);
+      await testPreset(preset, fixture);
     } catch (err) {
       const e = err instanceof Error ? err : new Error(String(err));
-      console.error(`✗ ${preset} FAILED: ${e.message}`);
-      failures.push({ preset, error: e });
+      console.error(`✗ ${label} FAILED: ${e.message}`);
+      failures.push({ label, error: e });
     }
   }
 
   console.log("\n=== Summary ===");
-  for (const p of list) {
-    const f = failures.find((x) => x.preset === p);
-    console.log(`  ${f ? "✗" : "✓"} ${p}`);
+  for (const { label } of runs) {
+    const f = failures.find((x) => x.label === label);
+    console.log(`  ${f ? "✗" : "✓"} ${label}`);
   }
 
   if (failures.length > 0) {

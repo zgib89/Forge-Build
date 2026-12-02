@@ -119,7 +119,7 @@ const { title = "{{jsonStr state.name}} — {{jsonStr state.role}}", description
     <div class="aurora"></div>
     <main class="mx-auto px-6 py-8" style="max-width: 1100px; position: relative;">
       <nav class="flex items-center justify-between mb-12">
-        <a href="/" class="text-lg font-medium tracking-tight">{{state.name}}</a>
+        <a href="/" class="text-lg font-medium tracking-tight">{{astroText state.name}}</a>
         <div class="flex gap-6 text-sm" style="color: var(--color-mute);">
           {{#if state.sections.about}}<a href="/about" class="hover:text-white transition">About</a>{{/if}}
           {{#if state.sections.projects}}<a href="/projects" class="hover:text-white transition">Work</a>{{/if}}
@@ -132,7 +132,7 @@ const { title = "{{jsonStr state.name}} — {{jsonStr state.role}}", description
       <slot />
       <footer class="mt-32 pt-8 text-sm" style="color: var(--color-mute); border-top: 1px solid var(--color-border);">
         <div class="flex justify-between items-center flex-wrap gap-2">
-          <span>© {{year}} {{state.name}}</span>
+          <span>© {{year}} {{astroText state.name}}</span>
           {{#if state.showForgeAttribution}}<span>Built with <a href="https://forge.zacgibson.work" style="color: var(--color-accent);">Forge</a></span>{{/if}}
         </div>
       </footer>
@@ -150,10 +150,10 @@ const projects = (await getCollection("projects")).sort((a, b) => a.data.order -
 ---
 <Layout>
   <section class="py-20">
-    <p class="font-mono text-xs uppercase tracking-widest mb-6" style="color: var(--color-accent);">{{state.role}}</p>
-    <h1 class="text-7xl md:text-9xl mb-8" style="font-weight: 200;">{{state.name}}</h1>
-    {{#if state.tagline}}<p class="text-2xl max-w-2xl" style="color: var(--color-mute); font-weight: 300;">{{state.tagline}}</p>{{/if}}
-    {{#if state.location}}<p class="mt-6 font-mono text-sm" style="color: var(--color-mute);">— {{state.location}}</p>{{/if}}
+    <p class="font-mono text-xs uppercase tracking-widest mb-6" style="color: var(--color-accent);">{{astroText state.role}}</p>
+    <h1 class="text-7xl md:text-9xl mb-8" style="font-weight: 200;">{{astroText state.name}}</h1>
+    {{#if state.tagline}}<p class="text-2xl max-w-2xl" style="color: var(--color-mute); font-weight: 300;">{{astroText state.tagline}}</p>{{/if}}
+    {{#if state.location}}<p class="mt-6 font-mono text-sm" style="color: var(--color-mute);">— {{astroText state.location}}</p>{{/if}}
   </section>
 
   {{#if state.sections.projects}}
@@ -180,9 +180,9 @@ import Layout from "../layouts/Layout.astro";
 <Layout title={"About — " + "{{jsonStr state.name}}"}>
   <section class="py-20">
     <p class="font-mono text-xs uppercase tracking-widest mb-6" style="color: var(--color-accent);">About</p>
-    <h1 class="text-6xl mb-10" style="font-weight: 200;">{{state.name}}</h1>
+    <h1 class="text-6xl mb-10" style="font-weight: 200;">{{astroText state.name}}</h1>
     <p class="text-2xl max-w-3xl leading-relaxed" style="color: var(--color-mute); font-weight: 300;">
-      {{#if state.tagline}}{{state.tagline}}{{else}}I'm {{state.name}}, working as a {{state.role}}{{#if state.location}} from {{state.location}}{{/if}}.{{/if}}
+      {{#if state.tagline}}{{astroText state.tagline}}{{else}}I'm {{astroText state.name}}, working as a {{astroText state.role}}{{#if state.location}} from {{astroText state.location}}{{/if}}.{{/if}}
     </p>
     <p class="mt-6 max-w-3xl" style="color: var(--color-mute);">
       Edit <code class="font-mono text-sm" style="color: var(--color-accent);">src/pages/about.astro</code> to tell your story.

@@ -30,6 +30,23 @@ Handlebars.registerHelper("yamlStr", (v: unknown) => {
   return toStr(v).replace(/\\/g, "\\\\").replace(/"/g, '\\"').replace(/\r?\n/g, " ");
 });
 
+// User text placed in .astro markup. Escape HTML, and Astro's expression
+// braces, so it renders as the literal text that was typed.
+Handlebars.registerHelper("astroText", (v: unknown) => {
+  return toStr(v)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/{/g, "&#123;")
+    .replace(/}/g, "&#125;");
+});
+
+// User text placed in a Markdown body. Backslash-escape what can start raw
+// HTML, an entity, a link or image, or a code span.
+Handlebars.registerHelper("mdText", (v: unknown) => {
+  return toStr(v).replace(/[\\`[\]<>&]/g, "\\$&");
+});
+
 Handlebars.registerHelper("xml", (v: unknown) => {
   return toStr(v)
     .replace(/&/g, "&amp;")
