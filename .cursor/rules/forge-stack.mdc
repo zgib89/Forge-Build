@@ -1,0 +1,16 @@
+---
+description: pnpm workspace, Forge wizard, and Express export API conventions
+globs: artifacts/**,lib/**,scripts/**,package.json,pnpm-workspace.yaml
+alwaysApply: false
+---
+
+# Forge stack
+
+- Packages live under `artifacts/*`, `lib/*`, and `scripts`. Filter with `pnpm --filter @workspace/<name>`.
+- Wizard UI: `artifacts/forge` (Vite). API: `artifacts/api-server` (Express). Preview/export logic is in `artifacts/api-server/src/forge/`.
+- Keep preview HTML and exported Astro templates in parity. After template or preview edits, run `pnpm --filter @workspace/api-server run test:preview-snapshot`.
+- After export/ZIP/template changes, run `pnpm --filter @workspace/api-server run test:portfolio-build`.
+- API `PORT` is required. Forge needs `VITE_API_BASE` when the UI and API are on different origins.
+- `@workspace/db` is an empty scaffold; importing it requires `DATABASE_URL`. Do not run `pnpm --filter @workspace/db run push` unless a database is provisioned.
+- Generated API clients/Zod live under `lib/api-client-react` and `lib/api-zod`. Regenerate with `pnpm --filter @workspace/api-spec run codegen` only when the OpenAPI spec changes.
+- Do not invoke Cloudflare deploy routes, `wrangler`, or production deploys from agent sessions.

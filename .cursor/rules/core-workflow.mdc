@@ -1,0 +1,14 @@
+---
+description: Core workflow and hard locks for Forge-Build
+alwaysApply: true
+---
+
+# Core workflow and hard locks
+
+- Never push to `main` or `master`. Never merge any PR. Never deploy. Never run `wrangler`.
+- Never commit or print secrets, tokens, or `.env` values.
+- Work on a feature branch. Open a PR for Zac Gibson's review. Do not merge it.
+- If the repo has a WESTFALL or Jotter manuscript, never edit it.
+- This repo is the Folio Forge wizard/export SoT. The public face is hosted by the portfolio (`zacgibson.work/forge`). Do not deploy this product through the wrong Worker.
+- Use pnpm only. Follow `AGENTS.md` for architecture, verified commands, and proof gates.
+- Prove changes with typecheck, build, and the relevant tests before claiming done.
