@@ -1,0 +1,20 @@
+{
+  "name": "Forge-Build",
+  "install": "corepack enable && pnpm install --frozen-lockfile",
+  "terminals": [
+    {
+      "name": "api-server",
+      "command": "PORT=8080 pnpm --filter @workspace/api-server run dev",
+      "description": "Forge export API on http://127.0.0.1:8080 (health: /api/healthz)"
+    },
+    {
+      "name": "forge",
+      "command": "PORT=5173 BASE_PATH=/ VITE_API_BASE=http://127.0.0.1:8080 pnpm --filter @workspace/forge run dev",
+      "description": "Forge wizard UI on http://127.0.0.1:5173"
+    }
+  ],
+  "ports": [
+    { "name": "api", "port": 8080 },
+    { "name": "forge", "port": 5173 }
+  ]
+}
